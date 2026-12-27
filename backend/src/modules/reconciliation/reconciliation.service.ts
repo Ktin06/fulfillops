@@ -6,6 +6,7 @@ import { apiError } from "../auth/api-error";
 import { releaseOrderFulfillmentForCancellation } from "../fulfillment/fulfillment-order-hooks";
 import { reserveOrderAllocation } from "../fulfillment/reserve-order-allocation";
 import { writeAuditLog } from "../orders/order-write";
+import { outstandingReturnQuantity } from "./outstanding-return";
 import {
   cancelSupplementBody,
   closeBody,
@@ -364,19 +365,12 @@ export class ReconciliationService {
           order_code: attempt.allocation.order.orderCode,
           warehouse_code: attempt.allocation.warehouse.warehouseCode,
           lines: attempt.allocation.items
-            .map((item) => {
-              const delivered = item.deliveryResultLines.reduce((sum, line) => sum + line.deliveredQuantity, 0);
-              const reconciled = item.returnReceiptLines.reduce(
-                (sum, line) => sum + line.quantity + line.notEligibleQuantity,
-                0,
-              );
-              return {
-                allocation_item_id: item.id,
-                product_code: item.orderItem.productCodeSnapshot,
-                product_name: item.orderItem.productNameSnapshot,
-                outstanding_quantity: Math.max(0, item.quantity - delivered - reconciled),
-              };
-            })
+            .map((item) => ({
+              allocation_item_id: item.id,
+              product_code: item.orderItem.productCodeSnapshot,
+              product_name: item.orderItem.productNameSnapshot,
+              outstanding_quantity: outstandingReturnQuantity(item),
+            }))
             .filter((line) => line.outstanding_quantity > 0),
         }))
         .filter((attempt) => attempt.lines.length > 0),

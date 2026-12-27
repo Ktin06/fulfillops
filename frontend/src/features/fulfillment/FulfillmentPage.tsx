@@ -119,7 +119,7 @@ export function FulfillmentPage({
         ]).then(([orderResponse, warehouseResponse, staffResponse]) => {
           if (!current) return;
           setOrders(orderResponse.items);
-          setWarehouses(warehouseResponse.items.filter((item) => item.active));
+          setWarehouses(warehouseResponse.items);
           setStaff(staffResponse.items);
           setStaffWarehouse(
             Object.fromEntries(
@@ -470,6 +470,7 @@ export function FulfillmentPage({
                           {warehouses.map((warehouse) => (
                             <option key={warehouse.id} value={warehouse.id}>
                               {warehouse.warehouse_code} · {warehouse.name}
+                              {warehouse.active ? "" : " (Ngừng hoạt động)"}
                             </option>
                           ))}
                         </select>

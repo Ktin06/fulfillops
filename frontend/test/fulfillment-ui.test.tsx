@@ -530,3 +530,43 @@ test("coordinator có thể bỏ gán kho cho nhân viên", async () => {
   await waitFor(() => assert.deepEqual(assignment, { warehouse_id: null }));
   assert.ok(await screen.findByText(/đã cập nhật kho làm việc/i));
 });
+
+test("UR 11: ô chọn kho của nhân viên có cả kho đã ngừng để gán người nhận hàng hoàn", async () => {
+  mockCoordinatorStock([6, 12]);
+  const baseFetch = globalThis.fetch;
+  let assigned: unknown;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === "/api/warehouses?page=1&page_size=100")
+      return json({
+        items: [
+          ...warehouses,
+          { id: "warehouse-3", warehouse_code: "HP", name: "Kho Hải Phòng", address: "Hải Phòng", active: false },
+        ],
+        pagination: { page: 1, page_size: 100, total_items: 3, total_pages: 1 },
+      });
+    if (url === "/api/fulfillment/staff/staff-1") {
+      assigned = JSON.parse(String(init?.body));
+      return json({
+        id: "staff-1",
+        full_name: "Nhân viên Hà",
+        email: "ha@example.test",
+        warehouse_id: "warehouse-3",
+      });
+    }
+    return baseFetch(input, init);
+  };
+  render(<FulfillmentPage role="COORDINATOR" userId="coordinator-1" />);
+  const selector = await screen.findByLabelText<HTMLSelectElement>(
+    "Kho làm việc của Nhân viên Hà",
+    {},
+    { timeout: 5_000 },
+  );
+  assert.deepEqual(
+    [...selector.options].map((option) => option.text),
+    ["Chưa gán", "HN · Kho Hà Nội", "BN · Kho Bắc Ninh", "HP · Kho Hải Phòng (Ngừng hoạt động)"],
+  );
+  fireEvent.change(selector, { target: { value: "warehouse-3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lưu kho" }));
+  await waitFor(() => assert.deepEqual(assigned, { warehouse_id: "warehouse-3" }));
+});
