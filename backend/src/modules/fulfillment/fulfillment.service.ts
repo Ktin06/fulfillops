@@ -4,6 +4,7 @@ import { DatabaseService } from "../../database/database.service";
 import { apiError } from "../auth/api-error";
 import type { UserRole } from "../auth/auth.types";
 import { writeAuditLog } from "../orders/order-write";
+import { hasOutstandingReturns } from "../reconciliation/outstanding-return";
 import {
   FULFILLMENT_INCLUDE,
   projectFulfillment,
@@ -99,7 +100,8 @@ export class FulfillmentService {
         });
         if (!warehouse)
           throw apiError(404, "WAREHOUSE_NOT_FOUND", "Không tìm thấy kho.");
-        if (!warehouse.active)
+        // BR-06: kho đã ngừng vẫn phải tiếp nhận hàng hoàn, mà chỉ nhân viên thuộc kho đó mới nhận được.
+        if (!warehouse.active && !(await hasOutstandingReturns(tx, input.warehouse_id)))
           throw apiError(
             409,
             "WAREHOUSE_INACTIVE",
