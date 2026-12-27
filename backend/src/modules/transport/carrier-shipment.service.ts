@@ -197,11 +197,15 @@ export class CarrierShipmentService {
     }
   }
 
+  /**
+   * Chỉ so khi hạn giao của đơn còn ở tương lai. Đơn đã quá hạn thì không có thời điểm nào vừa ở tương lai
+   * (ensureFuture) vừa trước hạn giao, trong khi hạn giao bị khóa sau khi xác nhận: so tiếp là chặn vĩnh viễn.
+   */
   private ensureBeforeOrderDeadline(
     due: Date,
     orderDeadline: Date | null,
   ): void {
-    if (orderDeadline && due >= orderDeadline) {
+    if (orderDeadline && orderDeadline > new Date() && due >= orderDeadline) {
       throw apiError(
         409,
         "INVALID_HANDOVER_DEADLINE",
