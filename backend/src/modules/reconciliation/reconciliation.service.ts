@@ -178,6 +178,20 @@ export function projectReconciliationOrder(order: OrderRecord) {
   };
 }
 
+// audit_logs.reason là VARCHAR(500); lý do đầy đủ từng dòng vẫn nằm trong after_state.
+const AUDIT_REASON_MAX = 500;
+
+/** Lý do giao thiếu/thất bại được nhập theo từng dòng hàng, còn lịch sử thay đổi chỉ hiện một lý do chung. */
+function deliveryAuditReason(
+  lines: Array<{ outcome: "FULL" | "PARTIAL" | "FAILED"; line: { reason?: string | null } }>,
+): string | null {
+  const reasons = lines.flatMap(({ outcome, line }) =>
+    outcome !== "FULL" && line.reason ? [line.reason] : [],
+  );
+  const joined = [...new Set(reasons)].join("; ");
+  return joined ? [...joined].slice(0, AUDIT_REASON_MAX).join("") : null;
+}
+
 @Injectable()
 export class ReconciliationService {
   constructor(private readonly db: DatabaseService) {}
@@ -285,6 +299,7 @@ export class ReconciliationService {
         entityType: "CARRIER_SHIPMENT",
         entityId: id,
         afterState: { delivery_attempt_id: attempt.id, lines: input.lines },
+        reason: deliveryAuditReason(lines),
       });
       return this.resultView(attempt, "RESULT_RECORDED");
     });
